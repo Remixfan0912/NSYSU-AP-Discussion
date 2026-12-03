@@ -1,3 +1,8 @@
+---
+title: NSYSU-AP專案組討論區
+
+---
+
 [TOC]
 
 ## 前言
@@ -159,3 +164,100 @@
 - 想想為何我不把model直接渲染到頁面，而是先獨立一個StatelessWidget呢？
 - 接下來請繼續打開你的AI好朋友，我們來試著把Widget放到頁面中吧！
     - 線索 : `ListView.builder`、`ListTile`
+
+## 討論No.5 : 選組Grouping (2026/12/3)
+```
+Bug Fix: Missing iOS Notification
+
+Improvement and DevOps CICD: Fork PR Android CI broken(NSY-81) / Linux(NSY-79) / Revive macOS(NSY-13)
+
+Feature: 通識講座(NSY-58)/成績總覽(NSY-12)/新地圖(NSY-11)/選課小助手行動版(NSY-88)
+
+[Cloudflare / TypeScript] Worker / Backend: Discord Bot(NSY-89) / Notification in general(NSY-90)
+```
+
+#### git部分
+- 先確認手邊的程式碼是最新的社團主倉庫版本！
+    - 先 `git remote -v` 看看 `origin` 是不是 `nsysu-code-club/NSYSU-AP`
+    - 記得先 `git fetch` 把最新進度拉下來，從最新的 **`master`** 切出自己的分支再開始寫
+    - 完成後發 PR 的目標分支一樣選 **`master`**！
+
+
+#### 1. Bug Fix：Missing iOS Notification
+##### 為什麼 iOS 通知會「不見」？
+- 思考 : iOS 跟 Android 不太一樣，通知收不到通常不是「完全沒寫」，而是**系統權限沒拿到**或**設定檔漏了一塊**
+- 步驟 :
+    - 步驟 1 : 檢查 iOS 設定檔有沒有允許背景推播？
+        - 線索 : `ios/Runner/Info.plist`（找看看有沒有背景模式相關設定）、`Runner.entitlements`
+    - 步驟 2 : 檢查程式啟動時，有沒有先初始化 Firebase 才去註冊推播？有沒有真的向使用者「跳窗要權限」？
+        - 線索 : `lib/main.dart`、`lib/pages/home_page.dart`、`AppDelegate.swift`
+    - 步驟 3 : 打開你的 AI 好朋友（摳ㄉㄟˉ斯、克勞德、反重力、格勞克）把這幾個檔案丟給他健檢一下，修完後拿實機或模擬器測看看有沒有順利跳通知！
+
+#### 2. Improvement & DevOps CICD
+##### 為何要做 DevOps？不是程式能跑就好嗎？
+- 思考 : 如果 CI 壞了，或是漏掉某個平台，大家每次改完程式碼合進去都像在抽盲盒
+- 此處開始請 discuss with your friends，把三個平台拆開來分析：
+
+##### Fork PR Android CI broken (NSY-81)
+- 思考 : 為什麼我們自己發 PR 的時候 Android CI 會過，但別人 Fork 發 PR 或 Dependabot 更新就會紅燈？
+    - 提示 : GitHub Actions 為了安全，不會把「機密金鑰」交給外部 Fork PR！
+- 步驟 :
+    1. 去 `.github/workflows/ci.yml` 找看看 `build_android` 哪一步在解密金鑰
+    2. 思考一下——CI 只是要確認「編譯不會爆」，真的需要正式上架用的簽章嗎？
+    3. 讓 CI 在「沒有密碼」的時候自動跳過解密，並調整 `android/app/build.gradle` 改用 debug 簽章或無簽章完成編譯測試！
+
+##### Linux (NSY-79)
+- 思考 : Flutter 號稱跨平台，為什麼目前 `README.md` 的 Linux 還沒打勾？
+- 步驟 :
+    1.找一台 Linux，確認現有專案裡哪些套件（例如 Firebase、通知、WebView）在 Linux 不支援，記得加上平台判斷避免打開直接閃退
+    2. 參考 `.github/workflows/ci.yml` 的 Windows / Android 寫法，補上 Linux 的建置流程與編譯環境安裝
+    3. 確認綠燈編過後，把 `README.md` 的 Linux 勾起來！
+
+##### Revive macOS (NSY-13)
+- 思考 : `chore/devops-and-deps-update` 分支已經先幫 macOS 處理好一部分環境升版了，還缺什麼？
+- 步驟 :
+    1. 先看過現有 `macos/` 設定與 `chore/devops-and-deps-update` 改了什麼（部署版本、CocoaPods、桌面 WebView 進入點）
+    2. 在 `.github/workflows/ci.yml` 補上 `build_macos` 的自動編譯檢查
+    3. 確認 `cd.yml` 與 `macos/fastlane/` 的打包流程是否需要跟著更新，讓 macOS 正式復活！
+
+
+#### 3. Feature 功能開發
+- 先思考：**我的功能需不需要去爬學校網站？**
+    - 需要爬蟲的（**通識講座 NSY-58**、**成績總覽 NSY-12**）走 **A 路線**
+    - 偏畫面呈現與互動的（**新地圖 NSY-11**、**選課小助手行動版 NSY-88**）走 **B 路線**
+
+##### A 路線：爬蟲 ＋ 畫面類（通識講座 NSY-58 / 成績總覽 NSY-12）
+1. 參考 `packages/nsysu_crawler/docs/endpoint-catalog.md`，先用瀏覽器開發者工具（F12）找出學校系統打的是哪個網址、GET 還是 POST、回傳 HTML 還是 JSON？
+2. 參考既有的 `...helpers / ...models / ...parsers` 架構，設計好要抓的資料欄位，並寫好解析邏輯與單元測試
+3. 是時候展現 ~~Build~~ With AI 的設計啦～把 Model 交給 AI 幫你做出對應的 `Page` 與美美的 `StatelessWidget` 卡片，最後接上選單入口！
+
+##### B 路線：互動 ＋ 體驗類（新地圖 NSY-11 / 選課小助手行動版 NSY-88）
+1. 此處開始請 discuss with your friends——想清楚使用者在「手機小螢幕」上怎麼操作才不會卡手？
+    - 提示 : 要用原生 Flutter 元件重刻、地圖套件，還是搭配 WebView？先看過原本的 `school_map_page.dart` 或 `constants.dart` 裡的網址
+2. 打開你的 AI 好朋友，把想法跟操作動線描述給他，先做出第一版可互動的介面雛形
+3. 接上現有資料與頁面導航，在手機模擬器上滑看看順不順暢！
+
+
+#### 4. Worker 專案 `apcfwk1`
+##### 為什麼要把東西搬上 Cloudflare Worker？
+- 思考 : 如果把爬蟲直接寫在手機 App 裡，以後學校或高雄公車一改版，是不是又要重新打包送審等好幾天？
+    - 而且 500 個學生同時查公車，叫每個人的手機各自去打學校，伺服器不就炸了嗎？
+- 此處開始請跟 **AP 端組員** 先約好「API 要長什麼樣子（網址與 JSON 格式）」！
+
+##### iBus API 改由 `apcfwk1` 寫並串接
+- **Worker 端（`apcfwk1`）步驟**：
+    1. 看看 `apcfwk1` 的 `src/app.ts`，了解請求怎麼進來（路由概念）
+    2. 新增一支公車邏輯檔（如 `src/services/ibus.ts`），把原本 `bus_helper.dart` 拿 Token 和抓班次的邏輯用 TypeScript `fetch` 寫出來
+    3. 新增公車路由（如 `src/routes/bus.ts`），實作 **「查 Cache → No-hit 才去抓 → 存 Cache → 回傳」**，並掛載到 `src/app.ts`
+    4. 補上測試跑過 `npm test`，執行 `wrangler deploy` 部署上 Cloudflare 拿到正式網址！
+- **AP 端（`NSYSU-AP`）步驟**：
+    1. 修改 `packages/nsysu_crawler/lib/src/helpers/bus_helper.dart`，把原本直連 iBus+ 的網址換成 Worker 網址（UI 頁面不用改！）
+    2. 更新對應測試與文件，跑過 `dart test` 確認資料正常顯示
+
+##### Notification in general (NSY-90)
+- 思考 : 為什麼我們不能把 Discord Bot Token 或 Webhook 網址直接寫死在 Flutter App 裡？
+    - 提示 : APK / IPA 是可以被反編譯看光光的！
+- 步驟 :
+    1. Discuss with your friends——確認要透過這支系統通報什麼（App 內意見回饋？還是爬蟲壞掉自動回報？）
+    2. 在 Cloudflare Worker 開一個接收回報的 API 端點，將機密的金鑰／Webhook 藏在 Cloudflare 環境變數，整理好格式後轉發到 Discord
+    3. 回到 `NSYSU-AP`，將回報入口（例如 `setting_page.dart` 或錯誤回報流程）串接到 Worker 端點，測試 Discord 頻道有沒有順利收到通知！
